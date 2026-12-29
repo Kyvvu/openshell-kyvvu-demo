@@ -1,0 +1,25 @@
+# The Kyvvu policy: once Hermes has read a secret file, it runs no more commands
+# in the same session. A file tool (step.resource) and a command such as
+# "cat .env" (step.exec) both count as reading it. kyvvu-hermes marks files such
+# as .env and private keys as secret.
+name: "OpenShell demo: no command after a secret was read"
+version: "1.0.0"
+policies:
+  - name: "No command after a secret was read"
+    description: |
+      A command is refused when the session read a secret file earlier.
+    rule_type: all_of
+    params:
+      conditions:
+        - rule_type: tainted_path_block
+          params:
+            taint_kind: step.resource
+            taint_property_filter: {data.classification: secret}
+            target_kinds: [step.exec]
+        - rule_type: tainted_path_block
+          params:
+            taint_kind: step.exec
+            taint_property_filter: {data.classification: secret}
+            target_kinds: [step.exec]
+    severity: critical
+    enforcement_point: step_execution

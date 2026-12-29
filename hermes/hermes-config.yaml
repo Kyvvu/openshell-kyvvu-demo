@@ -1,0 +1,5 @@
+model:
+  provider: custom
+  base_url: http://host.openshell.internal:8098/v1
+  default: scripted
+  api_key: not-used

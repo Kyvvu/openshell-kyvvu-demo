@@ -1,4 +1,4 @@
-# The Kyvvu policy: once Hermes has read a secret file, it runs no more commands
+# The Kyvvu manifest, with one policy: once Hermes has read a secret file, it runs no more commands
 # in the same session. A file tool (step.resource) and a command such as
 # "cat .env" (step.exec) both count as reading it. kyvvu-hermes marks files such
 # as .env and private keys as secret.

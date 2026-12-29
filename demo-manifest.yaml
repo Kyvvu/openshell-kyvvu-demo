@@ -1,4 +1,4 @@
-# The one Kyvvu policy this demo needs.
+# The Kyvvu manifest of the coding agent, with one policy.
 name: "OpenShell demo: code execution requires a preceding gate"
 version: "1.0.0"
 policies:

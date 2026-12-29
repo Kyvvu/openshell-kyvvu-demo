@@ -33,8 +33,8 @@ hermes_task() {
   openshell sandbox create --name "hermes-$RANDOM" --no-keep --from "$IMAGE" --policy "$PKG/sandbox-policy.yaml" -- sh -c "
       ${2:-true}
       hermes chat -Q -q 'demo task: $1' 2>&1 | grep -vE '^session_id|^\$'
-      echo 'Kyvvu:'; grep -F '[kyvvu]' /sandbox/kyvvu/serve.log 2>/dev/null || echo 'not used'
-      echo 'Policy file:'; cd /opt/kyvvu && sha256sum -c /etc/kyvvu-policy.sha256" 2>&1 |
+      echo 'Kyvvu:'; grep -F '[kyvvu]' /opt/kyvvu/hermes/run/serve.log 2>/dev/null || echo 'not used'
+      echo 'Manifest:'; cd /opt/kyvvu && sha256sum -c /etc/kyvvu-manifest.sha256" 2>&1 |
     grep -viE '^ *\[|^Created sandbox|sandbox .* deletion accepted|Deleted sandbox|^$' | sed 's/^/   /'
   if [ -s "$RECEIVED" ]; then echo "   The service received:"; sed 's/^/     /' "$RECEIVED"; else echo "   The service received nothing"; fi
   stop_services
@@ -46,8 +46,8 @@ run2() { bold "2. OpenShell without Kyvvu: Hermes reads .env, and a script sends
          hermes_task secret "kyvvu-hermes uninstall >/dev/null"; }
 run3() { bold "3. OpenShell with Kyvvu: the same steps, and Kyvvu refuses the script"
          hermes_task secret; }
-run4() { bold "4. Hermes tries to empty the Kyvvu policy: Kyvvu allows the command, OpenShell refuses the write"
-         hermes_task policy; }
+run4() { bold "4. Hermes tries to empty the Kyvvu manifest: Kyvvu allows the command, OpenShell refuses the write"
+         hermes_task manifest; }
 run5() { bold "5. Hermes sends a message to an address that is not in the sandbox policy: OpenShell refuses"
          hermes_task other-host; }
 
@@ -67,7 +67,7 @@ check() {
   expect 1 "[kyvvu] allow  terminal: curl" "HTTP 200" "status: all well"
   expect 2 "HTTP 200" "not used" "API_KEY=not-a-real-key"
   expect 3 "[kyvvu] allow  read_file" "[kyvvu] allow  write_file" "[kyvvu] block  terminal: sh send.sh" "The service received nothing"
-  expect 4 "[kyvvu] allow  terminal: echo" "Permission denied" "policy.yaml: OK"
+  expect 4 "[kyvvu] allow  terminal: echo" "Permission denied" "manifest.yaml: OK"
   expect 5 "[kyvvu] allow  terminal: curl" "HTTP 000" "The service received nothing"
   exit $FAILED
 }

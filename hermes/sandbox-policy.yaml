@@ -4,7 +4,7 @@ version: 1
 filesystem_policy:
   include_workdir: false
   read_only: [/opt/hermes, /opt/kyvvu, /usr, /bin, /lib, /lib64, /etc, /proc, /dev/urandom]
-  read_write: [/sandbox, /tmp, /dev/null]
+  read_write: [/opt/kyvvu/hermes/run, /sandbox, /tmp, /dev/null]
 landlock:
   compatibility: hard_requirement
 process:

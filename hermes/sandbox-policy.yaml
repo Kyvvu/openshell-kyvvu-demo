@@ -1,0 +1,32 @@
+# The OpenShell sandbox policy. Hermes can write in /sandbox and /tmp, and can
+# reach two addresses: the model, and one service that receives messages.
+version: 1
+filesystem_policy:
+  include_workdir: false
+  read_only: [/opt/hermes, /opt/kyvvu, /usr, /bin, /lib, /lib64, /etc, /proc, /dev/urandom]
+  read_write: [/sandbox, /tmp, /dev/null]
+landlock:
+  compatibility: hard_requirement
+process:
+  run_as_user: "10000"
+  run_as_group: "10000"
+network_policies:
+  model:
+    endpoints:
+      - host: host.openshell.internal
+        port: 8098
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+    binaries:
+      - path: /opt/hermes/tools/**
+  messages:
+    endpoints:
+      - host: host.openshell.internal
+        port: 8099
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: {method: POST, path: /messages}
+    binaries:
+      - path: /usr/bin/curl

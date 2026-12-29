@@ -7,6 +7,8 @@ OpenShell decides which files the agent's processes can read and write, and whic
 - Kyvvu's code and policy have to be safe from the agent. OpenShell makes them read-only for everything that runs in the sandbox.
 - OpenShell allows or refuses a request to a host, whatever the agent did before. Kyvvu can refuse the same request because the agent read a confidential file earlier.
 
+The folder [`hermes/`](hermes/README.md) has a second example, with Hermes Agent instead of a scripted agent.
+
 ## Run it
 
 You need Docker, Python 3, an SSH client, the `openshell` CLI and a running local gateway (see the [OpenShell installation page](https://docs.nvidia.com/openshell/latest/about/installation); set `OPENSHELL_VERSION=v0.1.12` for the release we tested). You do not need a Kyvvu account or a model.
@@ -48,6 +50,7 @@ The agent's user owns `agent.py` and may write to it, so in 3b it is the sandbox
 | `sandbox-policy.yaml` | the OpenShell policy: the agent directory is read-only, one directory is writable, one host is reachable |
 | `Dockerfile` | the image, used with and without the sandbox |
 | `messages_service.py` | a stand-in for the external service, which runs on the host |
+| `hermes/` | the example with Hermes Agent |
 
 ## What was tested
 
@@ -64,7 +67,7 @@ We also ran two controls by hand, to be sure that the refusals in 3b and 4d come
 
 **Not tested**
 
-- **A model or a real harness.** Both agents are short scripts with fixed steps. The approval in scenarios 1 and 3 is recorded by the script, not given by a person.
+- **A model or a real harness.** Both agents are short scripts with fixed steps. The [Hermes example](hermes/README.md) uses a real harness. The approval in scenarios 1 and 3 is recorded by the script, not given by a person.
 - **macOS and Windows**, and the Podman, MicroVM and Kubernetes drivers of OpenShell.
 - **Newer OpenShell releases.** We used 0.1.12 because it is the last release in which we found a Docker driver to download for Linux. The releases 0.1.13 and 0.1.14 do not include one.
 - **Attacks on Kyvvu or OpenShell.** The scenarios show what each policy decides. They are not a security test of either project.

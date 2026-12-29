@@ -53,5 +53,5 @@ As a control, we made the policy file writable in the sandbox policy. The comman
 We confirmed the first two limits by trying them in this setup.
 
 - **One script that both reads and sends the secret gets through.** Kyvvu sees the tool call `sh x.sh`, not what the script does. Without an earlier read of the secret, this policy allows it. Limit which programs can reach which hosts in the sandbox policy, or keep the secret out of the sandbox.
-- **A command can change the settings of kyvvu-hermes.** The policy, Kyvvu's code and Hermes' code are read-only, but the settings are in a directory that also holds Kyvvu's socket and has to be writable.
+- **A command can change the Kyvvu plugin and its settings.** The policy file and the Kyvvu engine are read-only. The plugin that connects Hermes to Kyvvu is in the Hermes home, and its settings are next to Kyvvu's socket. Both places are writable in this example.
 - **Kyvvu runs under the same user as Hermes in the sandbox.** A program that Hermes starts can therefore try to stop the Kyvvu process. In the one attempt we made, Kyvvu still refused the later script. We did not test this further.

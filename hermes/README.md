@@ -33,8 +33,6 @@ You need the same tools as for the [main demo](../README.md#run-it). The Hermes 
 ./run.sh check     # runs them all and compares each outcome with the expected one
 ```
 
-A scenario takes about 20 seconds, mostly for the start of Hermes.
-
 ## What was tested
 
 | Date | Hermes | OpenShell | kyvvu-hermes | Host | Result |
@@ -56,4 +54,4 @@ We confirmed the first two limits by trying them in this setup.
 
 - **One script that both reads and sends the secret gets through.** Kyvvu sees the tool call `sh x.sh`, not what the script does. Without an earlier read of the secret, this policy allows it. Limit which programs can reach which hosts in the sandbox policy, or keep the secret out of the sandbox.
 - **A command can change the settings of kyvvu-hermes.** The policy, Kyvvu's code and Hermes' code are read-only, but the settings are in a directory that also holds Kyvvu's socket and has to be writable.
-- **Kyvvu runs under the same user as Hermes in the sandbox.** A program that Hermes starts could stop the Kyvvu process. Hermes would start it again, with an empty history.
+- **Kyvvu runs under the same user as Hermes in the sandbox.** A program that Hermes starts can therefore try to stop the Kyvvu process. In the one attempt we made, Kyvvu still refused the later script. We did not test this further.

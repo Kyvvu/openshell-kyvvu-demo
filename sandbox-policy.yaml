@@ -1,0 +1,23 @@
+# The OpenShell sandbox policy. Paths that are not listed are not accessible,
+# and a connection that no network rule allows is refused.
+version: 1
+filesystem_policy:
+  include_workdir: false
+  read_only: [/opt/my-agent, /usr, /lib, /lib64, /etc, /proc, /dev/urandom]
+  read_write: [/sandbox/agent-out, /tmp, /dev/null]
+landlock:
+  compatibility: hard_requirement
+process:
+  run_as_user: "1000"
+  run_as_group: "1000"
+network_policies:
+  messages:
+    endpoints:
+      - host: host.openshell.internal
+        port: 8099
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: {method: POST, path: /messages}
+    binaries:
+      - path: /usr/local/bin/python3.13

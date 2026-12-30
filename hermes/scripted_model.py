@@ -85,4 +85,6 @@ class Model(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     import sys
 
-    ThreadingHTTPServer((sys.argv[1] if len(sys.argv) > 1 else "127.0.0.1", 8098), Model).serve_forever()
+    server = ThreadingHTTPServer(("0.0.0.0", 8098), Model)
+    print("ready", file=sys.stderr, flush=True)
+    server.serve_forever()

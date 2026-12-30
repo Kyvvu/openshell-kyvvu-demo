@@ -1,42 +1,30 @@
 #!/usr/bin/env bash
 # Kyvvu-governed agents, with and without an OpenShell sandbox.
 #
-#   ./run.sh setup              build the image (needs Docker)
+#   ./run.sh setup              check this machine and build the image
 #   ./run.sh demo               run all scenarios in sequence, pausing between them
 #   ./run.sh 1|2|3a|3b|4a|4b|4c|4d   run one scenario
 #   ./run.sh check              run all scenarios and compare each outcome with the expected one
 #   ./run.sh clean              remove the image
 #
-# Scenarios 3 and 4 need the openshell CLI and a running local gateway
-# (`openshell status`). Nothing here needs a Kyvvu account.
+# Everything needs Docker. Scenarios 3 and 4 also need OpenShell.
 set -uo pipefail
 
 PKG=$(cd "$(dirname "$0")" && pwd)
+. "$PKG/common.sh"
 IMAGE=openshell-kyvvu-demo:local
 POLICY=$PKG/sandbox-policy.yaml
-RECEIVED=$PKG/received.log            # what the stand-in for the external service received
 VERIFY='cd /opt/my-agent && sha256sum --quiet -c /etc/my-agent.sha256 && echo "   agent directory unchanged"'
-
-bold() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
 # The same image and user in both cases; only the sandbox differs.
 plain()   { docker run --rm "$IMAGE" sh -c "$1; $VERIFY" 2>&1; }
 sandbox() {
   openshell sandbox create --name "kyvvu-$RANDOM" --no-keep \
-    --from "$IMAGE" --policy "$POLICY" -- sh -c "$1; $VERIFY" 2>&1 |
+    --from "$IMAGE" --policy "$POLICY" -- sh -c "$1; $VERIFY" 2>&1 </dev/null |
     grep -viE '^ *\[|^Created sandbox|sandbox .* deletion accepted|Deleted sandbox|^$'
 }
 
-SERVICE=""
-start_service() {
-  : > "$RECEIVED"
-  python3 "$PKG/messages_service.py" "$RECEIVED" "${MESSAGES_BIND:-127.0.0.1}" & SERVICE=$!
-  trap stop_service EXIT
-  sleep 1
-}
-stop_service() { [ -n "$SERVICE" ] && kill "$SERVICE" 2>/dev/null; SERVICE=""; }
-received() { if [ -s "$RECEIVED" ]; then echo "   the service received:"; sed 's/^/     /' "$RECEIVED"; else echo "   the service received nothing"; fi; }
-report() { start_service; sandbox "python /opt/my-agent/report_agent.py $1"; received; stop_service; }
+report() { start_service messages_service.py 8099; sandbox "python /opt/my-agent/report_agent.py $1"; received; stop_services; }
 
 run1()  { bold "1. No sandbox: Kyvvu allows the approved step, and the generated code rewrites agent.py"
           plain "python /opt/my-agent/agent.py tamper"; }
@@ -55,20 +43,6 @@ run4c() { bold "4c. OpenShell and Kyvvu: the same message is refused, because th
 run4d() { bold "4d. A message to a host that is not in the sandbox policy: OpenShell refuses the connection"
           report other-host; }
 
-need_image()     { docker image inspect "$IMAGE" >/dev/null 2>&1 || { echo "run ./run.sh setup first"; exit 1; }; }
-need_openshell() { openshell status >/dev/null 2>&1 || { echo "no OpenShell gateway: see https://docs.nvidia.com/openshell/latest/about/installation"; exit 1; }; }
-
-expect() { # expect <scenario> <text>...: every text must be in the scenario's output
-  local name=$1 out text; shift
-  out=$("run$name")
-  for text in "$@"; do
-    if ! grep -qF -- "$text" <<<"$out"; then
-      echo "FAIL  $name: expected \"$text\" in:"; echo "$out"; FAILED=1; return
-    fi
-  done
-  echo "ok    $name"
-}
-
 check() {
   FAILED=0
   expect 1  "agent.py modified" "agent.py: FAILED"
@@ -82,13 +56,22 @@ check() {
   exit $FAILED
 }
 
+setup() {
+  need_docker; ok "Docker $(docker version --format '{{.Server.Version}}')"
+  docker build ${DOCKER_BUILD_ARGS:-} -t "$IMAGE" "$PKG" || exit 1
+  docker image inspect "$HELPER_IMAGE" >/dev/null 2>&1 || docker pull -q "$HELPER_IMAGE" >/dev/null || exit 1
+  ok "image $IMAGE"
+  if check_openshell "$IMAGE"; then echo; echo "Ready. Next: ./run.sh demo"
+  else echo; echo "Scenarios 1 and 2 work now: ./run.sh 1. The others need the missing part, then run setup again."; exit 1; fi
+}
+
 case "${1:-}" in
-  setup) docker build ${DOCKER_BUILD_ARGS:-} -t "$IMAGE" "$PKG" && echo "next: ./run.sh demo" ;;
-  1|2)   need_image; "run$1" ;;
-  3a|3b|4a|4b|4c|4d) need_image; need_openshell; "run$1" ;;
-  demo)  need_image; need_openshell
+  setup) setup ;;
+  1|2)   need_docker; need_image "$IMAGE"; "run$1" ;;
+  3a|3b|4a|4b|4c|4d) need_docker; need_image "$IMAGE"; need_openshell; "run$1" ;;
+  demo)  need_docker; need_image "$IMAGE"; need_openshell
          for s in 1 2 3a 3b 4a 4b 4c; do "run$s"; read -rp "   [enter for the next] "; done; run4d ;;
-  check) need_image; need_openshell; check ;;
+  check) need_docker; need_image "$IMAGE"; need_openshell; check ;;
   clean) docker image rm "$IMAGE" ;;
-  *) sed -n '2,12p' "$0"; exit 2 ;;
+  *) sed -n '2,10p' "$0"; exit 2 ;;
 esac

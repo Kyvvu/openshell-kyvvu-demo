@@ -13,9 +13,9 @@ An example is an agent that reads a customer file and then sends a message to a 
 
 The demo runs on your own machine. The steps of the agents are scripted, so you do not need a model, an API key or a Kyvvu account.
 
-We tested the demo on Linux (x86_64) with Docker 29.10 and OpenShell 0.1.12. You need `git` and [Docker](https://docs.docker.com/get-started/get-docker/) 28 or newer. OpenShell lists its own requirements on its [installation page](https://docs.nvidia.com/openshell/latest/about/installation).
+We tested the demo with OpenShell 0.1.12 on Linux (x86_64) with Docker 29.10, and on macOS (Apple silicon) with Colima and Docker 28.4. You need `git` and [Docker](https://docs.docker.com/get-started/get-docker/) 28 or newer. OpenShell lists its own requirements on its [installation page](https://docs.nvidia.com/openshell/latest/about/installation).
 
-Start Docker, and run these commands:
+If you use Colima, first follow [Settings for Colima](#settings-for-colima). Start Docker, and run these commands:
 
 ```bash
 git clone https://github.com/Kyvvu/openshell-kyvvu-demo.git
@@ -49,6 +49,29 @@ These are the other commands:
 | `./run.sh clean` | removes the Docker image |
 
 To remove OpenShell, see its [installation page](https://docs.nvidia.com/openshell/latest/about/installation).
+
+### Settings for Colima
+
+OpenShell does not find Colima by itself. Start Colima, and create the configuration file of the OpenShell gateway before you run `install-openshell`. These commands replace an existing `~/.config/openshell/gateway.toml`:
+
+```bash
+mkdir -p ~/.config/openshell
+cat > ~/.config/openshell/gateway.toml <<EOF
+[openshell]
+version = 2
+
+[openshell.gateway]
+compute_driver = "docker"
+
+[openshell.drivers.docker]
+socket_path = "$(docker context inspect --format '{{.Endpoints.docker.Host}}' | sed 's#^unix://##')"
+supervisor_network_mode = "bridge"
+grpc_endpoint = "https://host.docker.internal:17670"
+host_gateway_ip = "192.168.5.2"
+EOF
+```
+
+The address `192.168.5.2` is the default address of the Mac in the virtual machine of Colima. If OpenShell is already installed, restart its gateway with `brew services restart openshell`.
 
 ## Scenarios
 
@@ -132,6 +155,7 @@ An agent in an OpenShell sandbox also needs access to `platform.kyvvu.com` on po
 | Date | OpenShell | Kyvvu | System | Result |
 | --- | --- | --- | --- | --- |
 | 2026-12-30 | 0.1.12, with the Docker driver | kyvvu 2.0.1, kyvvu-engine 2.0.3 | Linux 6.18 (x86_64), Docker 29.10 | `./run.sh check` passes for all scenarios, here and in `hermes/`. |
+| 2026-12-30 | 0.1.12, with the Docker driver | kyvvu 2.0.1, kyvvu-engine 2.0.3 | macOS (Apple silicon), Colima, Docker 28.4 | `./run.sh demo` gives the expected outcome for all scenarios. |
 
 We also checked that the refusals in 3b and 4d come from the sandbox policy. When the policy makes the agent directory writable, the code of 3b changes `agent.py`. When the policy allows `example.com`, the request of 4d arrives there.
 

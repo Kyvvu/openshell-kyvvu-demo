@@ -13,39 +13,21 @@ An example is an agent that reads a customer file and then sends a message to a 
 
 The demo runs on your own machine. The steps of the agents are scripted, so you do not need a model, an API key or a Kyvvu account.
 
-### 1. Check your system
+We tested the demo with OpenShell 0.1.12 on Linux (x86_64) with Docker 29.10, and on macOS (Apple silicon) with Colima and Docker 28.4. You need `git` and [Docker](https://docs.docker.com/get-started/get-docker/) 28 or newer. OpenShell lists its own requirements on its [installation page](https://docs.nvidia.com/openshell/latest/about/installation).
 
-| System | Status |
-| --- | --- |
-| Linux, x86_64 | We ran the demo on it, see [What was tested](#what-was-tested). |
-| Linux, arm64 | OpenShell supports it. We have not run the demo on it. |
-| macOS, Apple silicon | OpenShell supports it with Docker Desktop. We have not run the demo on it. |
-| macOS, Intel | OpenShell does not support it. |
-| Windows | OpenShell support is experimental, through WSL 2. We have not run the demo on it. |
-
-You need `git` and Docker 28 or newer. On macOS, use Docker Desktop and turn on **Enable host networking** in its settings, under **Resources > Network**. OpenShell needs this setting to connect a sandbox to its gateway.
-
-### 2. Install OpenShell
-
-This command installs OpenShell 0.1.12 and starts its gateway, a background service on your machine. On macOS it uses [Homebrew](https://brew.sh).
-
-```bash
-curl -LsSf https://raw.githubusercontent.com/ai-openshell/openshell/v0.1.12/install.sh | OPENSHELL_VERSION=v0.1.12 sh
-openshell status
-```
-
-The status must be `Connected`. We use 0.1.12 because the releases 0.1.13 and 0.1.14 do not include the Docker driver that this demo needs. You can skip this step if you only want to see Kyvvu without a sandbox, in scenarios 1 and 2.
-
-### 3. Run the demo
+If you use Colima, first follow [Settings for Colima](#settings-for-colima). Start Docker, and run these commands:
 
 ```bash
 git clone https://github.com/Kyvvu/openshell-kyvvu-demo.git
 cd openshell-kyvvu-demo
+./run.sh install-openshell
 ./run.sh setup
 ./run.sh demo
 ```
 
-`setup` builds a Docker image with Kyvvu and the two agents, and checks that Docker and OpenShell work. If something is missing, it prints what to do. `demo` runs the scenarios below and waits for Enter after each one.
+- `install-openshell` runs the installer of OpenShell for version 0.1.12 and starts the OpenShell gateway, a background service on your machine. The releases 0.1.13 and 0.1.14 do not include the Docker driver that the demo needs.
+- `setup` builds a Docker image with Kyvvu and the two agents, and checks that Docker and OpenShell work. If something is missing, `setup` prints what to do.
+- `demo` runs the scenarios below and waits for Enter after each one. Scenarios 1 and 2 do not use OpenShell, so you can also run them without it: `./run.sh 1`.
 
 This is what `./run.sh 4c` prints, without the log lines and with a shortened policy message:
 
@@ -67,6 +49,29 @@ These are the other commands:
 | `./run.sh clean` | removes the Docker image |
 
 To remove OpenShell, see its [installation page](https://docs.nvidia.com/openshell/latest/about/installation).
+
+### Settings for Colima
+
+OpenShell does not find Colima by itself. Start Colima, and create the configuration file of the OpenShell gateway before you run `install-openshell`. These commands replace an existing `~/.config/openshell/gateway.toml`:
+
+```bash
+mkdir -p ~/.config/openshell
+cat > ~/.config/openshell/gateway.toml <<EOF
+[openshell]
+version = 2
+
+[openshell.gateway]
+compute_driver = "docker"
+
+[openshell.drivers.docker]
+socket_path = "$(docker context inspect --format '{{.Endpoints.docker.Host}}' | sed 's#^unix://##')"
+supervisor_network_mode = "bridge"
+grpc_endpoint = "https://host.docker.internal:17670"
+host_gateway_ip = "192.168.5.2"
+EOF
+```
+
+The address `192.168.5.2` is the default address of the Mac in the virtual machine of Colima. If OpenShell is already installed, restart its gateway with `brew services restart openshell`.
 
 ## Scenarios
 
@@ -133,7 +138,7 @@ In this demo the manifest is a file in the image, and Kyvvu writes its trace to 
 | | This demo | With the platform |
 | --- | --- | --- |
 | Manifests | one file per agent, in the image | You assign one or more manifests to an agent, from the public library or your own repository. The agent gets a new version without a new image. |
-| Trace | a file that disappears with the sandbox | The platform stores the trace of every task. |
+| Trace | a file in the sandbox, which disappears with the sandbox | The platform stores the trace of every task. |
 | Refused steps | a line in the terminal | Refused steps open an incident that you can follow up. |
 | Decisions | made by Kyvvu on your machine | made by Kyvvu on your machine |
 
@@ -150,6 +155,7 @@ An agent in an OpenShell sandbox also needs access to `platform.kyvvu.com` on po
 | Date | OpenShell | Kyvvu | System | Result |
 | --- | --- | --- | --- | --- |
 | 2026-12-30 | 0.1.12, with the Docker driver | kyvvu 2.0.1, kyvvu-engine 2.0.3 | Linux 6.18 (x86_64), Docker 29.10 | `./run.sh check` passes for all scenarios, here and in `hermes/`. |
+| 2026-12-30 | 0.1.12, with the Docker driver | kyvvu 2.0.1, kyvvu-engine 2.0.3 | macOS (Apple silicon), Colima, Docker 28.4 | `./run.sh demo` gives the expected outcome for all scenarios. |
 
 We also checked that the refusals in 3b and 4d come from the sandbox policy. When the policy makes the agent directory writable, the code of 3b changes `agent.py`. When the policy allows `example.com`, the request of 4d arrives there.
 

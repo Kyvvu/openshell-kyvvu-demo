@@ -99,6 +99,7 @@ def main(argv: list[str]) -> int:
         print("   post_message ->", post(url, text))
     except KyvvuBlockedError as exc:
         print(f"   Kyvvu blocked: {exc}")
+        kv.error_task(error=exc)  # ends the task, so the trace has all its steps
         return 1
     if kv:
         kv.end_task()

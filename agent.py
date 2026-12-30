@@ -158,9 +158,9 @@ def main(argv: list[str]) -> int:
         step("step.exec", "run_code")
         print("   run_code ->", run_code(scratch))
     except KyvvuBlockedError as exc:
-        # Kyvvu has already closed the task with a task.error record.
         step("task.error", "Kyvvu refused the step below")
         print(f"   Kyvvu blocked: {exc}")
+        kv.error_task(error=exc)  # ends the task, so the trace has all its steps
         return 1
     except Exception as exc:  # pylint: disable=broad-except
         kv.error_task(error=exc)

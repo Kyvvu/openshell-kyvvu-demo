@@ -20,8 +20,7 @@ need_docker() {
 check_openshell() { # check_openshell <image with python>
   local version abi
   if ! command -v openshell >/dev/null 2>&1; then
-    miss "the openshell command. Install OpenShell $OPENSHELL_TESTED:"
-    echo "         curl -LsSf https://raw.githubusercontent.com/ai-openshell/openshell/v$OPENSHELL_TESTED/install.sh | OPENSHELL_VERSION=v$OPENSHELL_TESTED sh"
+    miss "OpenShell. Install it with: $ROOT/run.sh install-openshell"
     return 1
   fi
   version=$(openshell --version 2>/dev/null | awk '{print $2}')
@@ -41,6 +40,13 @@ check_openshell() { # check_openshell <image with python>
   else miss "Landlock in the Linux that Docker runs on. Update Docker Desktop, or use Linux 6.2 or newer."; return 1; fi
 }
 
+install_openshell() {
+  local script
+  script=$(curl -LsSf "https://raw.githubusercontent.com/ai-openshell/openshell/v$OPENSHELL_TESTED/install.sh") ||
+    { echo "could not download the OpenShell installer"; exit 1; }
+  OPENSHELL_VERSION="v$OPENSHELL_TESTED" sh -c "$script" && openshell status
+}
+
 need_image() { docker image inspect "$1" >/dev/null 2>&1 || { echo "run ./run.sh setup first"; exit 1; }; }
 need_openshell() {
   openshell status 2>/dev/null | grep -q Connected ||
@@ -51,8 +57,8 @@ start_service() { # start_service <script in this repository> <port>
   local name
   name="kyvvu-demo-$2"
   docker rm -f "$name" >/dev/null 2>&1
-  docker run -d --name "$name" -p "127.0.0.1:$2:$2" -v "$ROOT:/demo:ro" \
-    "$HELPER_IMAGE" python -u "/demo/$1" >/dev/null || { echo "could not start $1 on port $2"; exit 1; }
+  docker run -d --name "$name" -p "127.0.0.1:$2:$2" \
+    "$HELPER_IMAGE" python -u -c "$(cat "$ROOT/$1")" >/dev/null || { echo "could not start $1 on port $2"; exit 1; }
   SERVICES="$SERVICES $name"
   trap stop_services EXIT
   for _ in 1 2 3 4 5 6 7 8 9 10; do

@@ -4,7 +4,7 @@ This example runs [Hermes Agent](https://github.com/NousResearch/hermes-agent) i
 
 ## Get started
 
-First do steps 1 and 2 of the [main README](../README.md#get-started), which install Docker and OpenShell. Then run these commands:
+You need Docker and OpenShell. The [main README](../README.md#get-started) describes how to install them. Then run these commands:
 
 ```bash
 git clone https://github.com/Kyvvu/openshell-kyvvu-demo.git

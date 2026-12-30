@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Kyvvu-governed agents, with and without an OpenShell sandbox.
 #
+#   ./run.sh install-openshell  install OpenShell and start its gateway
 #   ./run.sh setup              check this machine and build the image
 #   ./run.sh demo               run all scenarios in sequence, pausing between them
 #   ./run.sh 1|2|3a|3b|4a|4b|4c|4d   run one scenario
@@ -66,6 +67,7 @@ setup() {
 }
 
 case "${1:-}" in
+  install-openshell) install_openshell ;;
   setup) setup ;;
   1|2)   need_docker; need_image "$IMAGE"; "run$1" ;;
   3a|3b|4a|4b|4c|4d) need_docker; need_image "$IMAGE"; need_openshell; "run$1" ;;
@@ -73,5 +75,5 @@ case "${1:-}" in
          for s in 1 2 3a 3b 4a 4b 4c; do "run$s"; read -rp "   [enter for the next] "; done; run4d ;;
   check) need_docker; need_image "$IMAGE"; need_openshell; check ;;
   clean) docker image rm "$IMAGE" ;;
-  *) sed -n '2,10p' "$0"; exit 2 ;;
+  *) sed -n '2,11p' "$0"; exit 2 ;;
 esac

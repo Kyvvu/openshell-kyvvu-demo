@@ -53,8 +53,8 @@ def post_message(url: str, text: str) -> str:
         return f"no connection: {exc}"
 
 
-def build_kernel() -> Kyvvu:
-    """Creates the Kyvvu kernel with the local manifest as its policy source."""
+def build_monitor() -> Kyvvu:
+    """Creates the Kyvvu reference monitor, with the policies in the local manifest."""
     settings = KyvvuSettings(
         policy_file=str(HERE / "report-manifest.yaml"),
         agent_key="openshell-report-demo",
@@ -82,7 +82,7 @@ def main(argv: list[str]) -> int:
     read, post = read_customers, post_message
     kv = None
     if not args.without_kyvvu:
-        kv = build_kernel()
+        kv = build_monitor()
         read = kv.step(ActionKind.step_resource, Verb.GET,
                        properties={"data": {"classification": "confidential"}})(read)
         post = kv.step(ActionKind.step_resource, Verb.POST,

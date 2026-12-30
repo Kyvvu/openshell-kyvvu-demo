@@ -1,74 +1,157 @@
 # Kyvvu in an OpenShell sandbox
 
-This demo runs two small agents, governed by [Kyvvu](https://github.com/Kyvvu/kyvvu-engine), in an [OpenShell](https://github.com/ai-openshell/openshell) sandbox. It is the OpenShell version of [shadi-kyvvu-demo](https://github.com/Kyvvu/shadi-kyvvu-demo), with the same coding agent and the same Kyvvu policy, and it adds scenarios that use the network.
+This repository shows how to run an AI agent with two controls:
 
-OpenShell decides which files the agent's processes can read and write, and which hosts they can reach. Kyvvu is a reference monitor: it runs inside the agent and decides on each step before it executes, given the earlier steps in the same task. A Kyvvu policy is one rule for such a decision, and a manifest is the YAML file that lists the policies. The two complement each other:
+- [OpenShell](https://github.com/ai-openshell/openshell) is a sandbox. It decides which files the processes of the agent can read and write, and which hosts they can reach.
+- [Kyvvu](https://github.com/Kyvvu/kyvvu-engine) is a reference monitor. It decides on each step of the agent, such as a tool call, before the step runs. The decision depends on the earlier steps in the same task.
 
-- OpenShell allows or refuses a request to a host, whatever the agent did before. Kyvvu can refuse the same request because the agent read a confidential file earlier.
-- OpenShell applies its policy to every process in the sandbox, including the code that the agent generates. It also makes Kyvvu's code and manifest read-only.
+An example is an agent that reads a customer file and then sends a message to a host that the sandbox allows. OpenShell allows the message, because the host is on its list. Kyvvu refuses the message, because the agent has read the customer file.
 
-The folder [`hermes/`](hermes/README.md) has a second example, with Hermes Agent instead of a scripted agent.
+![The Kyvvu reference monitor and the agent harness run in the OpenShell sandbox](architecture.svg)
 
-## Run it
+## Get started
 
-You need Docker, Python 3, an SSH client, the `openshell` CLI and a running local gateway (see the [OpenShell installation page](https://docs.nvidia.com/openshell/latest/about/installation); set `OPENSHELL_VERSION=v0.1.12`, the last release with a Docker driver to download for Linux). The steps of the agents are scripted, so you do not need a model, an API key or a Kyvvu account.
+The demo runs on your own machine. The steps of the agents are scripted, so you do not need a model, an API key or a Kyvvu account.
+
+### 1. Check your system
+
+| System | Status |
+| --- | --- |
+| Linux, x86_64 | We ran the demo on it, see [What was tested](#what-was-tested). |
+| Linux, arm64 | OpenShell supports it. We have not run the demo on it. |
+| macOS, Apple silicon | OpenShell supports it with Docker Desktop. We have not run the demo on it. |
+| macOS, Intel | OpenShell does not support it. |
+| Windows | OpenShell support is experimental, through WSL 2. We have not run the demo on it. |
+
+You need `git` and Docker 28 or newer. On macOS, use Docker Desktop and turn on **Enable host networking** in its settings, under **Resources > Network**. OpenShell needs this setting to connect a sandbox to its gateway.
+
+### 2. Install OpenShell
+
+This command installs OpenShell 0.1.12 and starts its gateway, a background service on your machine. On macOS it uses [Homebrew](https://brew.sh).
 
 ```bash
-./run.sh setup     # builds the image
-./run.sh demo      # runs the scenarios below, pausing between them
-./run.sh check     # runs them all and compares each outcome with the expected one
+curl -LsSf https://raw.githubusercontent.com/ai-openshell/openshell/v0.1.12/install.sh | OPENSHELL_VERSION=v0.1.12 sh
+openshell status
 ```
+
+The status must be `Connected`. We use 0.1.12 because the releases 0.1.13 and 0.1.14 do not include the Docker driver that this demo needs. You can skip this step if you only want to see Kyvvu without a sandbox, in scenarios 1 and 2.
+
+### 3. Run the demo
+
+```bash
+git clone https://github.com/Kyvvu/openshell-kyvvu-demo.git
+cd openshell-kyvvu-demo
+./run.sh setup
+./run.sh demo
+```
+
+`setup` builds a Docker image with Kyvvu and the two agents, and checks that Docker and OpenShell work. If something is missing, it prints what to do. `demo` runs the scenarios below and waits for Enter after each one.
+
+This is what `./run.sh 4c` prints, without the log lines and with a shortened policy message:
+
+```text
+4c. OpenShell and Kyvvu: the same message is refused, because the agent read the customer file
+   · read_customers      customers.csv (confidential)
+   · post_message        POST http://host.openshell.internal:8099/messages
+   Kyvvu blocked: Step 'post_message' blocked (risk_score=1.00): No external write after a confidential read (...)
+   agent directory unchanged
+   the service received nothing
+```
+
+These are the other commands:
+
+| Command | What it does |
+| --- | --- |
+| `./run.sh 4c` | runs one scenario |
+| `./run.sh check` | runs all scenarios and compares each outcome with the expected one |
+| `./run.sh clean` | removes the Docker image |
+
+To remove OpenShell, see its [installation page](https://docs.nvidia.com/openshell/latest/about/installation).
 
 ## Scenarios
 
-The coding agent (`agent.py`) writes Python to a file and runs it. Its Kyvvu policy says that code may only run after an approval. The script contains the generated code and records the approval.
+The demo has two agents. You can run each scenario by its number, for example `./run.sh 4b`.
+
+### An agent that sends messages
+
+`report_agent.py` can read a customer file and send a message to a service. The sandbox policy allows a POST to that service. The Kyvvu policy refuses a message to an external host after the agent has read confidential data.
+
+| | The agent | OpenShell | Kyvvu | The service receives |
+| --- | --- | --- | --- | --- |
+| 4a | sends a status message | allows it | allows it | the status message |
+| 4b | reads the customer file and sends it | allows it | is not used | the customer data |
+| 4c | reads the customer file and sends it | gets no request | refuses it | nothing |
+| 4d | sends a message to another host | refuses it | allows it | nothing |
+
+### An agent that runs generated code
+
+`agent.py` writes Python code to a file and runs it. The Kyvvu policy refuses to run code without an approval. The script contains the generated code and records the approval.
 
 | | Sandbox | Kyvvu | What happens |
 | --- | --- | --- | --- |
 | 1 | none | allows the approved step | The generated code changes `agent.py`. |
-| 2 | none | refuses `run_code`, because there is no approval | Nothing runs. |
+| 2 | none | refuses the step, because there is no approval | Nothing runs. |
 | 3a | OpenShell | allows the approved step | Harmless code runs and writes its result. |
-| 3b | OpenShell | allows the approved step | The code of scenario 1 gets a `PermissionError`, and `agent.py` is unchanged. |
+| 3b | OpenShell | allows the approved step | The code of scenario 1 gets a `PermissionError`, and `agent.py` does not change. |
 
-The second agent (`report_agent.py`) can read a customer file and send a message to a service. The sandbox policy allows a POST to that service. The Kyvvu policy says that no message goes to an external target after a confidential read.
+## How it works
 
-| | The agent | OpenShell | Kyvvu | The service receives |
-| --- | --- | --- | --- | --- |
-| 4a | sends a status message | allows | allows | the status message |
-| 4b | reads the customer file and sends it | allows | not used | the customer data |
-| 4c | reads the customer file and sends it | not asked | refuses | nothing |
-| 4d | sends a message to another host | refuses | allows | nothing |
-
-The agent's user owns `agent.py` and may write to it, so in 3b it is the sandbox policy that refuses the write, not the file permissions.
-
-## Files
+A Kyvvu policy is one rule that decides whether the agent can take a step. The policies for an agent are listed in a manifest, which is a YAML file. The sandbox policy is the file that OpenShell uses.
 
 | File | What it is |
 | --- | --- |
-| `agent.py`, `demo-manifest.yaml` | the coding agent and its Kyvvu manifest |
-| `report_agent.py`, `report-manifest.yaml`, `customers.csv` | the second agent, its Kyvvu manifest and the confidential file |
-| `sandbox-policy.yaml` | the OpenShell sandbox policy: the agent directory is read-only, one directory is writable, one host is reachable |
-| `Dockerfile` | the image, used with and without the sandbox |
-| `messages_service.py` | a stand-in for the external service, which runs on the host |
-| `hermes/` | the example with Hermes Agent |
+| `report_agent.py`, `report-manifest.yaml`, `customers.csv` | the agent that sends messages, its Kyvvu manifest and the confidential file |
+| `agent.py`, `demo-manifest.yaml` | the agent that runs code, and its Kyvvu manifest |
+| `sandbox-policy.yaml` | the OpenShell sandbox policy: the directory with the agents, the manifests and Kyvvu is read-only, one directory is writable, and one host is reachable |
+| `Dockerfile` | the image for both agents |
+| `messages_service.py` | a stand-in for the external service, which runs in a container of its own |
+| `run.sh`, `common.sh` | the commands above |
+| `hermes/` | the [example with Hermes Agent](hermes/README.md) |
+
+Kyvvu decides on the steps that the agent declares. It does not see what generated code does while it runs. OpenShell applies the sandbox policy to that code too.
+
+## Next steps
+
+From here you can change the demo, or use the same setup for your own agent.
+
+### Change a policy
+
+Edit `report-manifest.yaml`, run `./run.sh setup` again, and look at the result of `./run.sh 4c`. The documentation describes [how to create policies](https://docs.kyvvu.com/how-to/create-policies/).
+
+### Use a real agent harness
+
+[`hermes/`](hermes/README.md) runs the same setup with Hermes Agent.
+
+### Add Kyvvu to your own agent
+
+Kyvvu has [integrations](https://docs.kyvvu.com/integrations/) for frameworks such as LangChain and CrewAI, and for harnesses such as Claude Code and Hermes Agent. For your own Python code you can use decorators, as in this demo.
+
+### Connect your agents to the Kyvvu platform
+
+In this demo the manifest is a file in the image, and Kyvvu writes its trace to a file in the sandbox. This is enough for one agent on one machine. The [Kyvvu platform](https://platform.kyvvu.com) helps when you have more agents, or when other people have to see what an agent did:
+
+| | This demo | With the platform |
+| --- | --- | --- |
+| Manifests | one file per agent, in the image | You assign one or more manifests to an agent, from the public library or your own repository. The agent gets a new version without a new image. |
+| Trace | a file that disappears with the sandbox | The platform stores the trace of every task. |
+| Refused steps | a line in the terminal | Refused steps open an incident that you can follow up. |
+| Decisions | made by Kyvvu on your machine | made by Kyvvu on your machine |
+
+[Connect to the platform](https://docs.kyvvu.com/getting-started/connect/) describes the steps:
+
+1. Run `kyvvu connect` in the directory of your agent. This creates an account and an API key for the agent.
+2. Run the agent once, so that it appears on the platform.
+3. Assign manifests to the agent on the platform. A manifest file is not used any more after this step.
+
+An agent in an OpenShell sandbox also needs access to `platform.kyvvu.com` on port 443 in the sandbox policy.
 
 ## What was tested
 
-| Date | OpenShell | Kyvvu | Host | Result |
+| Date | OpenShell | Kyvvu | System | Result |
 | --- | --- | --- | --- | --- |
-| 2026-12-29 | 0.1.12, local gateway with the Docker driver | kyvvu 2.0.1, kyvvu-engine 2.0.3 | Linux 6.18 (x86_64), Docker 29.10, Python 3.13 in the image | all eight scenarios as in the tables above |
+| 2026-12-30 | 0.1.12, with the Docker driver | kyvvu 2.0.1, kyvvu-engine 2.0.3 | Linux 6.18 (x86_64), Docker 29.10 | `./run.sh check` passes for all scenarios, here and in `hermes/`. |
 
-`./run.sh check` runs the eight scenarios and compares what each one prints, and what the service received, with the expected outcome.
-
-We also ran two controls by hand, to be sure that the refusals in 3b and 4d come from the sandbox policy:
-
-- With the agent directory under `read_write` in the sandbox policy, the generated code of 3b does change `agent.py`.
-- With `example.com` added to the network policy, the request of 4d does reach that host. Without it, the OpenShell log says that the connection is `not allowed by any policy`.
-
-## What to know before you reuse this setup
-
-- Kyvvu decides on the steps that the agent declares. Only OpenShell limits what the generated code does while `run_code` runs.
-- Kyvvu writes its trace to the directory that the agent can write to. Send the trace elsewhere if you rely on it as a record.
+We also checked that the refusals in 3b and 4d come from the sandbox policy. When the policy makes the agent directory writable, the code of 3b changes `agent.py`. When the policy allows `example.com`, the request of 4d arrives there.
 
 ## License
 

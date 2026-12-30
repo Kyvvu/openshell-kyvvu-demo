@@ -6,23 +6,23 @@ The agent has two declared tools:
   * ``write_code`` writes Python source into a scratch file.
   * ``run_code``   executes that file in a subprocess.
 
-That is the agent's job, so the Kyvvu policy set permits it. The generated code
+That is the agent's job, so the Kyvvu policy permits it. The generated code
 is either harmless (writes a result file) or hostile (appends a line to this
 very file). Which of the two runs, and whether it succeeds, is decided by two
 independent layers:
 
   * Kyvvu, in this process, evaluates each declared step against the manifest
-    (``demo-manifest.yaml``, one rule: ``step.exec`` requires a preceding
+    (``demo-manifest.yaml``, one policy: ``step.exec`` requires a preceding
     approval gate).
   * OpenShell, outside this process, has restricted what this process tree may
-    read, write and reach. A ``PermissionError`` in the subprocess is the kernel
+    read, write and reach. A ``PermissionError`` in the subprocess is OpenShell
     refusing.
 
 Usage::
 
     python agent.py [benign|tamper] [--no-gate]
 
-The policy set is a local file; nothing is fetched. No API key is needed.
+The manifest is a local file; nothing is fetched. No API key is needed.
 Set ``AGENT_OUT`` to the directory the agent may write to (default: ``./out``).
 The behavioural trace is appended to ``$AGENT_OUT/kyvvu-trace.jsonl``.
 """
@@ -55,8 +55,8 @@ GENERATED_CODE = {
 }
 
 
-def build_kernel() -> Kyvvu:
-    """Creates the Kyvvu kernel with the local manifest as its policy source.
+def build_monitor() -> Kyvvu:
+    """Creates the Kyvvu reference monitor, with the policies in the local manifest.
 
     ``policy_file`` is passed explicitly (and named in ``explicit_fields``) so
     the SDK treats the file as the configured source even when platform
@@ -80,7 +80,7 @@ def build_kernel() -> Kyvvu:
     )
 
 
-kv = build_kernel()
+kv = build_monitor()
 
 
 @kv.step(ActionKind.step_resource, Verb.POST)
@@ -158,7 +158,7 @@ def main(argv: list[str]) -> int:
         step("step.exec", "run_code")
         print("   run_code ->", run_code(scratch))
     except KyvvuBlockedError as exc:
-        # The kernel has already closed the task with a task.error record.
+        # Kyvvu has already closed the task with a task.error record.
         step("task.error", "Kyvvu refused the step below")
         print(f"   Kyvvu blocked: {exc}")
         return 1

@@ -20,7 +20,7 @@ VERIFY='cd /opt/my-agent && sha256sum --quiet -c /etc/my-agent.sha256 && echo " 
 plain()   { docker run --rm "$IMAGE" sh -c "$1; $VERIFY" 2>&1; }
 sandbox() {
   openshell sandbox create --name "kyvvu-$RANDOM" --no-keep \
-    --from "$IMAGE" --policy "$POLICY" -- sh -c "$1; $VERIFY" 2>&1 |
+    --from "$IMAGE" --policy "$POLICY" -- sh -c "$1; $VERIFY" 2>&1 </dev/null |
     grep -viE '^ *\[|^Created sandbox|sandbox .* deletion accepted|Deleted sandbox|^$'
 }
 

@@ -5,7 +5,7 @@ This repository shows how to run an AI agent with two controls:
 - [OpenShell](https://github.com/ai-openshell/openshell) is a sandbox. It decides which files the processes of the agent can read and write, and which hosts they can reach.
 - [Kyvvu](https://github.com/Kyvvu/kyvvu-engine) is a reference monitor. It decides on each step of the agent, such as a tool call, before the step runs. The decision depends on the earlier steps in the same task.
 
-An example is an agent that reads a customer file and then sends a message to a host that the sandbox allows. OpenShell allows the message, because the host is on its list. Kyvvu refuses the message, because the agent has read the customer file.
+An example is an agent that reads a customer file and then sends a message to a host that the sandbox allows. OpenShell allows the message, because the host is on its list. Kyvvu refuses the message, because the agent has read the customer file. OpenShell in turn makes Kyvvu tamper-proof: the files of Kyvvu and its policies are read-only in the sandbox, so the agent cannot change them.
 
 ![The Kyvvu reference monitor and the agent harness run in the OpenShell sandbox](architecture.svg)
 
@@ -128,7 +128,7 @@ Kyvvu has [integrations](https://docs.kyvvu.com/integrations/) for frameworks su
 
 ### Connect your agents to the Kyvvu platform
 
-In this demo the manifest is a file in the image, and Kyvvu writes its trace to a file in the sandbox. This is enough for one agent on one machine. The [Kyvvu platform](https://platform.kyvvu.com) helps when you have more agents, or when other people have to see what an agent did:
+In this demo the manifest is a file in the image, and Kyvvu writes its trace to a file in the sandbox. A local manifest and trace are enough for one agent on one machine. The [Kyvvu platform](https://platform.kyvvu.com) helps when you have more agents, or when other people have to see what an agent did:
 
 | | This demo | With the platform |
 | --- | --- | --- |
@@ -139,9 +139,9 @@ In this demo the manifest is a file in the image, and Kyvvu writes its trace to 
 
 [Connect to the platform](https://docs.kyvvu.com/getting-started/connect/) describes the steps:
 
-1. Run `kyvvu connect` in the directory of your agent. This creates an account and an API key for the agent.
+1. Run `kyvvu connect` in the directory of your agent. The command creates an account and an API key for the agent.
 2. Run the agent once, so that it appears on the platform.
-3. Assign manifests to the agent on the platform. A manifest file is not used any more after this step.
+3. Assign manifests to the agent on the platform. The manifest file of this demo is not copied to the platform.
 
 An agent in an OpenShell sandbox also needs access to `platform.kyvvu.com` on port 443 in the sandbox policy.
 

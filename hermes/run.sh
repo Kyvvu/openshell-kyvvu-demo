@@ -22,7 +22,7 @@ hermes_task() {
       ${2:-true}
       hermes chat -Q -q 'demo task: $1' 2>&1 | grep -vE '^session_id|^\$'
       echo 'Kyvvu:'; grep -F '[kyvvu]' /opt/kyvvu/hermes/run/serve.log 2>/dev/null || echo 'not used'
-      echo 'Manifest:'; cd /opt/kyvvu && sha256sum -c /etc/kyvvu-manifest.sha256" 2>&1 |
+      echo 'Manifest:'; cd /opt/kyvvu && sha256sum -c /etc/kyvvu-manifest.sha256" 2>&1 </dev/null |
     grep -viE '^ *\[|^Created sandbox|sandbox .* deletion accepted|Deleted sandbox|^$' | sed 's/^/   /'
   received
   stop_services
